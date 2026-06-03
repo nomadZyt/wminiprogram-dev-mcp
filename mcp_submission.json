@@ -1,0 +1,672 @@
+{
+  "id": "miniprogram-devtools",
+  "name": "miniprogram-devtools MCP Server",
+  "version": "1.0.0",
+  "overview": {
+    "summary": "基于 miniprogram-automator 的 stdio MCP Server，把微信开发者工具的页面感知、交互、抓包、自动化测试和真机调试能力暴露给 AI 客户端。",
+    "tags": [
+      "devtools",
+      "miniprogram",
+      "wechat",
+      "automation",
+      "testing",
+      "write-capable"
+    ],
+    "useCases": [
+      "通过 connect/screenshot/tap/input 让 AI 客户端调试小程序页面。",
+      "通过 start_network_capture/wait_network/get_network_log 验证小程序接口请求与响应。",
+      "通过 validate_test_case + run_test_case 执行多用例 JSON 并产出 Markdown/JSON 报告。",
+      "通过 enable_remote_debug/check_remote_connection 切换到真机模式继续联调。"
+    ]
+  },
+  "transport": {
+    "type": "stdio",
+    "url": null,
+    "command": "npx",
+    "args": [
+      "-y",
+      "wminiprogram-dev-mcp@latest"
+    ],
+    "timeoutMs": 30000
+  },
+  "auth": {
+    "required": false,
+    "type": "none",
+    "credentialFields": [],
+    "status": "confirmed",
+    "questions": []
+  },
+  "tools": [
+    {
+      "name": "ping",
+      "title": "存活检查",
+      "description": "测试 MCP Server 是否正常运行。",
+      "readonly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "outputDescription": "返回 pong 文本，确认 Server 在线。"
+    },
+    {
+      "name": "connect",
+      "title": "连接开发者工具",
+      "description": "连接到本机微信开发者工具并锁定一个小程序项目。",
+      "readonly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectPath": {
+            "type": "string",
+            "description": "小程序项目根路径"
+          },
+          "cliPath": {
+            "type": "string",
+            "description": "开发者工具 CLI 路径，未填使用 macOS 默认值"
+          },
+          "port": {
+            "type": "number",
+            "description": "自动化端口号"
+          }
+        },
+        "required": [
+          "projectPath"
+        ]
+      },
+      "outputDescription": "返回连接成功或失败的描述。"
+    },
+    {
+      "name": "disconnect",
+      "title": "断开开发者工具",
+      "description": "断开自动化连接并重置测试会话。",
+      "readonly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputDescription": "返回断开结果文本。"
+    },
+    {
+      "name": "screenshot",
+      "title": "页面截图",
+      "description": "截取当前小程序页面截图，等待时间默认 3000ms。",
+      "readonly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "waitFor": {
+            "type": "number",
+            "description": "截图前等待毫秒数，默认 3000"
+          }
+        }
+      },
+      "outputDescription": "返回 PNG 图片（base64）。"
+    },
+    {
+      "name": "get_page_stack",
+      "title": "获取页面栈",
+      "description": "获取小程序当前页面栈列表。",
+      "readonly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputDescription": "返回 [{path, query}] 数组的 JSON 文本。"
+    },
+    {
+      "name": "get_page_info",
+      "title": "获取页面信息",
+      "description": "获取当前页面的 path、query、size、scrollTop。",
+      "readonly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputDescription": "返回页面元信息 JSON。"
+    },
+    {
+      "name": "get_page_data",
+      "title": "获取页面 data",
+      "description": "获取当前页面的 data 数据，支持按 dataPath 取子集。",
+      "readonly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "dataPath": {
+            "type": "string",
+            "description": "数据路径，例如 list[0].name；不传返回整个 data"
+          }
+        }
+      },
+      "outputDescription": "返回 page data 的 JSON。"
+    },
+    {
+      "name": "wait_for_page_data",
+      "title": "等待页面数据",
+      "description": "轮询等待页面 data 满足 notEmpty/equals/contains 条件。",
+      "readonly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "dataPath": {
+            "type": "string"
+          },
+          "notEmpty": {
+            "type": "boolean"
+          },
+          "equals": {},
+          "contains": {
+            "type": "string"
+          },
+          "timeoutMs": {
+            "type": "number",
+            "description": "默认 10000"
+          },
+          "intervalMs": {
+            "type": "number",
+            "description": "默认 500，最小 200"
+          }
+        }
+      },
+      "outputDescription": "返回 {actual, elapsedMs} JSON；超时返回 isError=true。"
+    },
+    {
+      "name": "get_wxml",
+      "title": "获取 WXML",
+      "description": "获取页面 page 根元素或指定选择器元素的 WXML。",
+      "readonly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "selector": {
+            "type": "string",
+            "description": "CSS 选择器，不传则返回 page 根 WXML"
+          }
+        }
+      },
+      "outputDescription": "返回 WXML 文本。"
+    },
+    {
+      "name": "snapshot",
+      "title": "采集完整快照",
+      "description": "一次性导出截图、页面栈、页面信息、page data、WXML 到本地目录。",
+      "readonly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "waitFor": {
+            "type": "number",
+            "description": "截图前等待毫秒数，默认 3000"
+          }
+        }
+      },
+      "outputDescription": "返回快照目录路径与所含文件列表。"
+    },
+    {
+      "name": "tap",
+      "title": "点击元素",
+      "description": "按文本或 CSS 选择器在小程序页面中点击元素。",
+      "readonly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "selector": {
+            "type": "string"
+          },
+          "textContains": {
+            "type": "string"
+          },
+          "index": {
+            "type": "number",
+            "description": "匹配多个时点击第几个，默认 0"
+          },
+          "within": {
+            "type": "string",
+            "description": "限定父级 CSS 选择器"
+          }
+        }
+      },
+      "outputDescription": "返回点击结果与候选数文本。"
+    },
+    {
+      "name": "input",
+      "title": "输入内容",
+      "description": "向输入框写入文本，支持按字段标签或 CSS 选择器定位。",
+      "readonly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "selector": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ]
+      },
+      "outputDescription": "返回输入结果文本。"
+    },
+    {
+      "name": "select",
+      "title": "下拉选择",
+      "description": "触发 picker 的 change 事件以选中指定索引。",
+      "readonly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "selector": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number",
+            "description": "选项索引，从 0 开始"
+          }
+        },
+        "required": [
+          "value"
+        ]
+      },
+      "outputDescription": "返回选择结果文本。"
+    },
+    {
+      "name": "get_elements",
+      "title": "查询元素",
+      "description": "按选择器或文本列举页面上的元素信息。",
+      "readonly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "selector": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "textContains": {
+            "type": "string"
+          },
+          "within": {
+            "type": "string"
+          }
+        }
+      },
+      "outputDescription": "返回 {count, elements:[{index,tagName,text}]}。"
+    },
+    {
+      "name": "wait_for_element",
+      "title": "等待元素出现",
+      "description": "轮询等待元素出现并达到指定数量。",
+      "readonly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "selector": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "textContains": {
+            "type": "string"
+          },
+          "within": {
+            "type": "string"
+          },
+          "minCount": {
+            "type": "number",
+            "description": "默认 1"
+          },
+          "timeoutMs": {
+            "type": "number",
+            "description": "默认 10000"
+          },
+          "intervalMs": {
+            "type": "number",
+            "description": "默认 500"
+          }
+        }
+      },
+      "outputDescription": "返回 {count, elements, elapsedMs}；超时返回 isError=true。"
+    },
+    {
+      "name": "navigate_to",
+      "title": "页面导航",
+      "description": "调用 navigateTo / redirectTo / switchTab / reLaunch / navigateBack。",
+      "readonly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "navigateTo",
+              "redirectTo",
+              "switchTab",
+              "reLaunch",
+              "navigateBack"
+            ]
+          }
+        }
+      },
+      "outputDescription": "返回当前页面路径文本。"
+    },
+    {
+      "name": "evaluate",
+      "title": "执行 JS",
+      "description": "在小程序 App 层执行自定义 JavaScript 函数体并返回结果。",
+      "readonly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "JS 函数体，例如 return wx.getSystemInfoSync()"
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "outputDescription": "返回 evaluate 结果的 JSON 文本。"
+    },
+    {
+      "name": "start_network_capture",
+      "title": "开启抓包",
+      "description": "注入 wx.request 拦截器开始记录请求与响应。",
+      "readonly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "clear": {
+            "type": "boolean",
+            "description": "是否先清空历史日志，默认 true"
+          }
+        }
+      },
+      "outputDescription": "返回抓包启动状态文本。"
+    },
+    {
+      "name": "get_network_log",
+      "title": "读取网络日志",
+      "description": "读取已捕获的请求日志，可按 URL 正则过滤。",
+      "readonly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "JavaScript RegExp 字符串"
+          },
+          "clear": {
+            "type": "boolean",
+            "description": "读取后是否清空日志"
+          }
+        }
+      },
+      "outputDescription": "返回请求日志数组的 JSON 文本。"
+    },
+    {
+      "name": "wait_network",
+      "title": "等待接口返回",
+      "description": "等待匹配的请求返回并校验方法和状态码，输出 PASS/TIMEOUT/NETWORK_FAIL/HTTP_STATUS_MISMATCH/WARNING。",
+      "readonly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "timeoutMs": {
+            "type": "number",
+            "description": "默认 30000"
+          },
+          "intervalMs": {
+            "type": "number",
+            "description": "默认 1000"
+          },
+          "expectStatus": {
+            "type": "number"
+          },
+          "required": {
+            "type": "boolean",
+            "description": "默认 true"
+          },
+          "retryTimes": {
+            "type": "number"
+          },
+          "retryIntervalMs": {
+            "type": "number"
+          },
+          "clear": {
+            "type": "boolean"
+          }
+        }
+      },
+      "outputDescription": "返回 outcome JSON，含 ok、status、matches。"
+    },
+    {
+      "name": "stop_network_capture",
+      "title": "停止抓包",
+      "description": "恢复原始 wx.request。",
+      "readonly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputDescription": "返回抓包停止状态文本。"
+    },
+    {
+      "name": "validate_test_case",
+      "title": "预检测试用例",
+      "description": "静态预检测试用例 JSON：检查 action、stepId、断言引用、正则、人工接管和网络断言风险，不执行小程序操作。",
+      "readonly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filePath": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "filePath"
+        ]
+      },
+      "outputDescription": "返回检查报告文本，错误数 > 0 时 isError=true。"
+    },
+    {
+      "name": "run_test_case",
+      "title": "执行测试用例",
+      "description": "执行测试用例 JSON 文件（单用例或 testCases 数组），按步骤调用 MCP 工具、写入 run.log、生成 Markdown 与 JSON 报告。涉及授权、扫码、支付等不可观测操作时阻塞等待 continue_test_after_manual。",
+      "readonly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filePath": {
+            "type": "string"
+          },
+          "outputDir": {
+            "type": "string",
+            "description": "报告输出目录，默认在项目下 .test-runs/<name>-<时间戳>/"
+          }
+        },
+        "required": [
+          "filePath"
+        ]
+      },
+      "outputDescription": "返回 Markdown 形式的测试报告与文件路径。"
+    },
+    {
+      "name": "get_test_run_log",
+      "title": "读取测试日志",
+      "description": "读取最近一次 run_test_case 的 run.log 末尾 N 行，包含人工接管等待状态。",
+      "readonly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "number",
+            "description": "默认 50"
+          }
+        }
+      },
+      "outputDescription": "返回日志文本，包含等待人工确认的提示。"
+    },
+    {
+      "name": "continue_test_after_manual",
+      "title": "确认人工接管完成",
+      "description": "在 run_test_case 因授权、扫码、支付等阻塞时确认操作完成、生成放行文件。",
+      "readonly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "stepId": {
+            "type": "number"
+          },
+          "releaseFile": {
+            "type": "string"
+          }
+        }
+      },
+      "outputDescription": "返回放行结果与放行文件路径。"
+    },
+    {
+      "name": "start_test_session",
+      "title": "开启测试会话",
+      "description": "开启测试会话，让后续 MCP 工具调用自动记录步骤、截图、网络数据并生成报告。",
+      "readonly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filePath": {
+            "type": "string"
+          },
+          "outputDir": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "filePath"
+        ]
+      },
+      "outputDescription": "返回会话 ID 与配置摘要。"
+    },
+    {
+      "name": "get_test_progress",
+      "title": "查询测试进度",
+      "description": "返回当前测试会话的步骤、用例、错误进度。",
+      "readonly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputDescription": "返回会话状态文本。"
+    },
+    {
+      "name": "reset_test_session",
+      "title": "重置测试会话",
+      "description": "强制清除当前测试会话状态（不生成报告）。",
+      "readonly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputDescription": "返回重置结果文本。"
+    },
+    {
+      "name": "enable_remote_debug",
+      "title": "开启真机调试",
+      "description": "切换开发者工具为真机调试模式，弹出二维码等待扫码。",
+      "readonly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "auto": {
+            "type": "boolean",
+            "description": "是否复用上次扫码，默认 false"
+          }
+        }
+      },
+      "outputDescription": "返回二维码或状态文本。"
+    },
+    {
+      "name": "check_remote_connection",
+      "title": "查询真机连接",
+      "description": "查询真机调试当前连接状态。",
+      "readonly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputDescription": "返回连接状态文本。"
+    },
+    {
+      "name": "disable_remote_debug",
+      "title": "关闭真机调试",
+      "description": "关闭真机调试模式，回到模拟器模式。",
+      "readonly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputDescription": "返回关闭结果文本。"
+    },
+    {
+      "name": "get_remote_debug_status",
+      "title": "真机调试状态",
+      "description": "以 JSON 形式返回真机调试是否启用与是否已连接（旧版兼容）。",
+      "readonly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputDescription": "返回 {status, connected, message} JSON。"
+    }
+  ],
+  "risk": {
+    "hasWriteOperation": true,
+    "notes": "tap/input/select/navigate_to/evaluate/run_test_case/enable_remote_debug 等会改变小程序运行时状态；snapshot/run_test_case/start_test_session 会在小程序项目目录或 outputDir 下写入截图、快照、报告与 run.log。MCP Server 通过 miniprogram-automator 连接本机微信开发者工具，请勿将自动化端口暴露到公网。"
+  },
+  "clientSetup": {
+    "codex": {
+      "commandExample": "codex mcp add miniprogram-devtools -- npx -y wminiprogram-dev-mcp@latest",
+      "notes": "stdio 模式无需鉴权；也可 clone 仓库后 npm install && npm run build，在配置中使用 node /absolute/path/to/dist/index.js。"
+    },
+    "claudeCode": {
+      "commandExample": "claude mcp add --scope user miniprogram-devtools -- npx -y wminiprogram-dev-mcp@latest",
+      "notes": "stdio 模式无需鉴权；也可 clone 仓库后 npm install && npm run build，在配置中使用 node /absolute/path/to/dist/index.js。"
+    },
+    "cursor": {
+      "configExample": {
+        "mcpServers": {
+          "miniprogram-devtools": {
+            "command": "npx",
+            "args": [
+              "-y",
+              "wminiprogram-dev-mcp@latest"
+            ]
+          }
+        }
+      },
+      "notes": "写入 ~/.cursor/mcp.json；发布到 npm 前可用 node 指向本地 dist/index.js。"
+    }
+  }
+}

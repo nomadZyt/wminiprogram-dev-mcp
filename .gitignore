@@ -1,0 +1,21 @@
+# MCP / 自动化测试：整个 .test-cases 目录不入库
+.test-cases/
+
+dist/
+deploy_versions/
+.temp/
+.rn_temp/
+node_modules/
+.DS_Store
+.swc
+.idea
+restsend-js/
+# SpecStory explanation file
+.specstory/**
+.cursorindexingignore
+# SpecStory explanation file
+.specstory/.what-is-this.md
+.cursorrules
+.vscode/**
+.snapshots/*
+.mcp.json
